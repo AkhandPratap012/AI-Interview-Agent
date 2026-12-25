@@ -1,8 +1,13 @@
 {
   "name": "ai-interview-agent",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client",
+    "build": "npm install --prefix server && npm install --prefix client && npm run build --prefix client",
+    "start": "npm start --prefix server",
     "dev": "npm run dev --prefix server & npm run dev --prefix client",
     "server": "npm run dev --prefix server",
     "client": "npm run dev --prefix client"

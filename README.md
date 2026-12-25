@@ -85,3 +85,22 @@ Open [http://localhost:5173](http://localhost:5173) in Chrome or Edge and allow 
 - Voice works best in Chrome or Edge
 - If Groq is missing, the dashboard still opens, but live AI sessions will ask you to add the key
 - Add either MongoDB or PostgreSQL if you want a real database
+
+## Free deploy
+
+You can host this app for free on [Render](https://render.com). No credit card is required for the free web service.
+
+1. Push this repo to GitHub
+2. Create a free Render account and connect GitHub
+3. New → Web Service → select `AI-Interview-Agent`
+4. Use:
+   - Build command: `npm run build`
+   - Start command: `npm start`
+   - Instance type: Free
+5. Add environment variables:
+   - `GROQ_API_KEY` = your free Groq key
+   - `GROQ_MODEL` = `openai/gpt-oss-120b`
+   - Optional: `MONGODB_URI` from a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
+6. Deploy, then open the `onrender.com` URL in Chrome or Edge
+
+Free Render apps sleep after 15 minutes of no use and take about a minute to wake up. Local JSON history can reset when the free server restarts, so add free MongoDB Atlas if you want History and Progress to stay saved.

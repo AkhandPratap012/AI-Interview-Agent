@@ -1,6 +1,7 @@
 import cors from "cors";
 import dotenv from "dotenv";
 import express from "express";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStore } from "./db/index.js";
@@ -384,9 +385,17 @@ app.use((error, _req, res, _next) => {
   res.status(status).json({ error: error.message || "Something went wrong." });
 });
 
+const clientDist = path.resolve(__dirname, "../../client/dist");
+if (fs.existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^(?!\/api).*/, (_req, res) => {
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+}
+
 store = await createStore();
-app.listen(port, () => {
-  console.log(`Interview agent API running on http://localhost:${port}`);
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Interview agent running on http://localhost:${port}`);
   console.log(`Database: ${store.provider}`);
   console.log(`Groq key: ${hasGroqKey() ? "configured" : "missing"}`);
 });
