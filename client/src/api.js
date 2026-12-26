@@ -47,4 +47,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  search: (query) => request(`/api/search?q=${encodeURIComponent(query)}`),
+  question: (sessionId, turnIndex, kind = "question") =>
+    request(`/api/questions/${sessionId}/${turnIndex}?kind=${encodeURIComponent(kind)}`),
 };

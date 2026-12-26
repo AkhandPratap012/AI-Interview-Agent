@@ -31,6 +31,30 @@ Return JSON:
   ];
 }
 
+export function rightAnswerPrompt({ jobTitle, jobDescription, experience, question, answer }) {
+  return [
+    {
+      role: "system",
+      content:
+        "You are an expert interview coach. Write one strong sample answer the candidate can learn from. Return JSON only.",
+    },
+    {
+      role: "user",
+      content: `Job title: ${jobTitle || "Not specified"}
+Job description: ${jobDescription || "Not specified"}
+Experience: ${experience || "mid"}
+Question: ${question}
+Candidate answer: ${answer || "(no answer)"}
+
+Write a clear right answer in spoken English, about 70-130 words.
+Keep it realistic for this experience level.
+Do not mention scores.
+
+Return JSON: { "rightAnswer": "sample answer text" }`,
+    },
+  ];
+}
+
 export function followUpPrompt({ jobTitle, question, answer }) {
   return [
     {

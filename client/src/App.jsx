@@ -10,6 +10,8 @@ import PracticeChat from "./pages/PracticeChat";
 import PracticeReport from "./pages/PracticeReport";
 import PracticeSetup from "./pages/PracticeSetup";
 import Progress from "./pages/Progress";
+import QuestionDetail from "./pages/QuestionDetail";
+import Search from "./pages/Search";
 import Settings from "./pages/Settings";
 
 export default function App() {
@@ -25,6 +27,8 @@ export default function App() {
         <Route path="/practice/:id/report" element={<PracticeReport />} />
         <Route path="/history" element={<History />} />
         <Route path="/history/:id" element={<HistoryDetail />} />
+        <Route path="/search" element={<Search />} />
+        <Route path="/questions/:sessionId/:turnIndex" element={<QuestionDetail />} />
         <Route path="/progress" element={<Progress />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />

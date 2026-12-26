@@ -81,6 +81,82 @@ export function buildProgress(sessions) {
   };
 }
 
+function matchesQuery(value, query) {
+  return String(value || "")
+    .toLowerCase()
+    .includes(query);
+}
+
+export function searchQuestions(sessions, rawQuery) {
+  const query = String(rawQuery || "").trim().toLowerCase();
+  if (!query) return [];
+
+  const results = [];
+  for (const session of sessions) {
+    if (session.type !== "interview") continue;
+    for (const [turnIndex, turn] of (session.turns || []).entries()) {
+      if (
+        matchesQuery(turn.question, query) ||
+        matchesQuery(turn.answer, query) ||
+        matchesQuery(turn.rightAnswer, query) ||
+        matchesQuery(session.title, query)
+      ) {
+        results.push({
+          sessionId: session.id,
+          turnIndex,
+          kind: "question",
+          question: turn.question,
+          answer: turn.answer || "",
+          rightAnswer: turn.rightAnswer || "",
+          title: session.title,
+          status: session.status,
+          updatedAt: session.updatedAt,
+        });
+      }
+
+      if (
+        turn.followUp &&
+        (matchesQuery(turn.followUp, query) ||
+          matchesQuery(turn.followUpAnswer, query) ||
+          matchesQuery(turn.followUpRightAnswer, query) ||
+          matchesQuery(session.title, query))
+      ) {
+        results.push({
+          sessionId: session.id,
+          turnIndex,
+          kind: "followup",
+          question: turn.followUp,
+          answer: turn.followUpAnswer || "",
+          rightAnswer: turn.followUpRightAnswer || "",
+          title: session.title,
+          status: session.status,
+          updatedAt: session.updatedAt,
+        });
+      }
+    }
+  }
+
+  return results.slice(0, 40);
+}
+
+export function getQuestionDetail(session, turnIndex, kind = "question") {
+  const turn = session?.turns?.[Number(turnIndex)];
+  if (!session || session.type !== "interview" || !turn) return null;
+  const followUp = kind === "followup";
+  return {
+    sessionId: session.id,
+    turnIndex: Number(turnIndex),
+    kind: followUp ? "followup" : "question",
+    title: session.title,
+    jobTitle: session.config?.jobTitle || session.title,
+    question: followUp ? turn.followUp : turn.question,
+    answer: followUp ? turn.followUpAnswer : turn.answer,
+    rightAnswer: followUp ? turn.followUpRightAnswer : turn.rightAnswer,
+    status: session.status,
+    updatedAt: session.updatedAt,
+  };
+}
+
 export function summarizeSession(session) {
   return {
     id: session.id,

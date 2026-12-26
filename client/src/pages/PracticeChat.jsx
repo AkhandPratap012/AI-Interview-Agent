@@ -30,7 +30,7 @@ export default function PracticeChat() {
     const voice = speechRef.current;
     voice.stopListening();
     voice.speak(last.content, () => {
-      speechRef.current.startListening("");
+      setTimeout(() => speechRef.current.startListening(""), 450);
     });
     return () => speechRef.current.stopListening();
   }, [session?.messages?.length]);
@@ -40,7 +40,9 @@ export default function PracticeChat() {
   }, [speech.listening, speech.transcript]);
 
   async function send() {
-    const spoken = (await speech.stopListening()) || message;
+    const wasListening = speech.listening;
+    const micText = await speech.stopListening();
+    const spoken = wasListening ? micText || message : message;
     if (!String(spoken || "").trim()) return;
     setBusy(true);
     try {
@@ -72,7 +74,7 @@ export default function PracticeChat() {
   const silenceLeft = useSilenceSubmit({
     enabled: Boolean(session) && !busy,
     text: message,
-    speaking: (speech.level || 0) > 0.08,
+    speaking: (speech.level || 0) > 0.05 || speech.transcribing,
     busy,
     onSubmit: () => sendRef.current(),
   });
@@ -119,7 +121,13 @@ export default function PracticeChat() {
             >
               {speech.listening ? "Stop" : "Mic"}
             </button>
-            <span className="muted">{speech.listening ? "Listening... speak now" : "Mic off"}</span>
+            <span className="muted">
+              {speech.transcribing
+                ? "Writing your words..."
+                : speech.listening
+                  ? "Listening... speak now"
+                  : "Mic off"}
+            </span>
             <div className="level-meter" aria-hidden="true">
               <span style={{ width: `${Math.round((speech.level || 0) * 100)}%` }} />
             </div>

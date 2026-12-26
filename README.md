@@ -13,7 +13,7 @@ You can speak with the microphone or type your answers.
 - React + Vite dashboard
 - Node.js + Express API
 - Groq free API for the AI interviewer and English coach
-- Browser speech recognition and speech playback
+- Microphone capture with Groq Whisper speech-to-text and speech playback
 - MongoDB **or** PostgreSQL, with local JSON fallback if no database URL is set
 
 ## 1. Get a free Groq key
@@ -77,8 +77,10 @@ Open [http://localhost:5173](http://localhost:5173) in Chrome or Edge and allow 
 1. Open the dashboard
 2. Start an interview with a job title or job description
 3. Or start English practice and talk about any topic
-4. End the session to get feedback
-5. Check History and Progress later
+4. After each answer, read your answer and the right answer
+5. Search any earlier question from the top bar
+6. End the session to get feedback
+7. Check History and Progress later
 
 ## Notes
 

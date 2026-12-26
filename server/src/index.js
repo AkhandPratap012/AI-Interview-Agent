@@ -14,6 +14,7 @@ import {
   practiceOpenPrompt,
   practiceReplyPrompt,
   practiceReportPrompt,
+  rightAnswerPrompt,
 } from "./prompts.js";
 import {
   makeInterviewSession,
@@ -22,7 +23,14 @@ import {
   publicSession,
   wordCount,
 } from "./session.js";
-import { buildDashboard, buildProgress, reportToText, summarizeSession } from "./stats.js";
+import {
+  buildDashboard,
+  buildProgress,
+  getQuestionDetail,
+  reportToText,
+  searchQuestions,
+  summarizeSession,
+} from "./stats.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
@@ -59,6 +67,8 @@ app.post(
     const text = await transcribeAudio({
       audio: req.body.audio,
       mimeType: req.body.mimeType,
+      prompt: req.body.prompt,
+      polish: Boolean(req.body.polish),
     });
     res.json({ text });
   })
@@ -80,6 +90,69 @@ app.get(
   })
 );
 
+async function makeRightAnswer(session, question, answer) {
+  try {
+    const result = await groqChat({
+      json: true,
+      temperature: 0.3,
+      messages: rightAnswerPrompt({
+        jobTitle: session.config.jobTitle,
+        jobDescription: session.config.jobDescription,
+        experience: session.config.experience,
+        question,
+        answer,
+      }),
+    });
+    return String(result.rightAnswer || result.sampleAnswer || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function ensureRightAnswers(session) {
+  if (session.type !== "interview") return session;
+  let changed = false;
+  for (const turn of session.turns || []) {
+    if (turn.answer && !turn.rightAnswer) {
+      turn.rightAnswer = await makeRightAnswer(session, turn.question, turn.answer);
+      changed = true;
+    }
+    if (turn.followUp && turn.followUpAnswer && !turn.followUpRightAnswer) {
+      turn.followUpRightAnswer = await makeRightAnswer(session, turn.followUp, turn.followUpAnswer);
+      changed = true;
+    }
+  }
+  if (changed) {
+    session.updatedAt = nowIso();
+    await store.saveSession(session);
+  }
+  return session;
+}
+
+app.get(
+  "/api/search",
+  asyncHandler(async (req, res) => {
+    const sessions = await store.listSessions();
+    res.json(searchQuestions(sessions, req.query.q));
+  })
+);
+
+app.get(
+  "/api/questions/:sessionId/:turnIndex",
+  asyncHandler(async (req, res) => {
+    const session = await ensureRightAnswers(
+      requireSession(await store.getSession(req.params.sessionId), "interview")
+    );
+    const detail = getQuestionDetail(session, req.params.turnIndex, req.query.kind);
+    if (!detail?.question) {
+      const error = new Error("Question not found.");
+      error.status = 404;
+      throw error;
+    }
+    res.json(detail);
+  })
+);
+
 app.get(
   "/api/history",
   asyncHandler(async (_req, res) => {
@@ -91,7 +164,7 @@ app.get(
 app.get(
   "/api/history/:id",
   asyncHandler(async (req, res) => {
-    const session = requireSession(await store.getSession(req.params.id));
+    const session = await ensureRightAnswers(requireSession(await store.getSession(req.params.id)));
     res.json({
       ...publicSession(session),
       reportText: reportToText(session),
@@ -193,21 +266,27 @@ app.post(
 
     if (session.awaitingFollowUp) {
       turn.followUpAnswer = answer;
+      turn.followUpRightAnswer = await makeRightAnswer(session, turn.followUp, answer);
       session.awaitingFollowUp = false;
       session.currentIndex += 1;
     } else {
       turn.answer = answer;
       const shouldFollowUp = wordCount(answer) < 40;
+      const rightAnswerPromise = makeRightAnswer(session, turn.question, answer);
       if (shouldFollowUp) {
-        const follow = await groqChat({
-          json: true,
-          temperature: 0.4,
-          messages: followUpPrompt({
-            jobTitle: session.config.jobTitle,
-            question: turn.question,
-            answer,
+        const [follow, rightAnswer] = await Promise.all([
+          groqChat({
+            json: true,
+            temperature: 0.4,
+            messages: followUpPrompt({
+              jobTitle: session.config.jobTitle,
+              question: turn.question,
+              answer,
+            }),
           }),
-        });
+          rightAnswerPromise,
+        ]);
+        turn.rightAnswer = rightAnswer;
         turn.followUp = follow.followUp || "Can you give a specific example?";
         session.awaitingFollowUp = true;
         session.messages.push({ role: "assistant", content: turn.followUp, at: nowIso() });
@@ -218,8 +297,12 @@ app.post(
           done: false,
           prompt: turn.followUp,
           kind: "followup",
+          question: turn.question,
+          yourAnswer: answer,
+          rightAnswer: turn.rightAnswer,
         });
       }
+      turn.rightAnswer = await rightAnswerPromise;
       session.currentIndex += 1;
     }
 
@@ -232,11 +315,15 @@ app.post(
 
     session.updatedAt = nowIso();
     await store.saveSession(session);
+    const answeredFollowUp = Boolean(turn.followUpAnswer) && turn.followUpAnswer === answer;
     res.json({
       session: publicSession(session),
       done,
       prompt,
       kind: done ? "complete" : "question",
+      question: answeredFollowUp ? turn.followUp : turn.question,
+      yourAnswer: answer,
+      rightAnswer: answeredFollowUp ? turn.followUpRightAnswer : turn.rightAnswer,
     });
   })
 );

@@ -36,8 +36,10 @@ export function makeInterviewSession(config, plan) {
       question: question.text,
       focus: question.focus,
       answer: "",
+      rightAnswer: "",
       followUp: "",
       followUpAnswer: "",
+      followUpRightAnswer: "",
     })),
     messages: [
       {
